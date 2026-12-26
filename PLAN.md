@@ -19,21 +19,21 @@ Commit and push after every small step.
 
 Confirm each problem before fixing it.
 
-- [ ] 1. `.actor/actor.json`, `input_schema.json`, `output_schema.json` are valid JSON
+- [x] 1. `.actor/actor.json`, `input_schema.json`, `output_schema.json` are valid JSON
       (confirmed broken: a JSON parser rejects all three)
-- [ ] 2. Dockerfile uses `apify/actor-python-playwright:3.13-1.56.0`
+- [x] 2. Dockerfile uses `apify/actor-python-playwright:3.13-1.56.0`
       (confirmed: the tag exists on Docker Hub; the old image was `apify/actor-python:3.11`)
-- [ ] 3. Keep `apify==2.7.3`, `crawlee==0.6.12`; pin `playwright==1.56.0`,
+- [x] 3. Keep `apify==2.7.3`, `crawlee==0.6.12`; pin `playwright==1.56.0`,
       `pydantic==2.11.10`, `browserforge==1.2.3`; compare imports before and after
-- [ ] 4. Move image/style blocking from `product_page_handler` to a Crawlee
+- [x] 4. Move image/style blocking from `product_page_handler` to a Crawlee
       `pre_navigation_hook`, so it is active before the page loads
-- [ ] 5. Replace `lru_cache` on async functions with a small async cache that stores the task
-- [ ] 6. Short tests for 4 and 5 with a local fake page. Show them failing on the old
+- [x] 5. Replace `lru_cache` on async functions with a small async cache that stores the task
+- [x] 6. Short tests for 4 and 5 with a local fake page. Show them failing on the old
       code and passing on the new code. (`.gitignore` ignores `test_*.py`: add an exception)
 
 ## Phase 2: Set up and run
 
-- [ ] 1. New `.venv` in this folder (not the old one in the parent folder), install
+- [x] 1. New `.venv` in this folder (not the old one in the parent folder), install
       requirements and Playwright Chromium
 - [ ] 2. Real run: `https://www.carrefourksa.com/sitemap.xml`, limit 20 pages. Check both
       names, price, barcode, nutrition. If the site changed, find the cause first
@@ -69,3 +69,11 @@ Confirm each problem before fixing it.
 Real results only, newest last.
 
 - Phase 1 check: all three JSON files fail to parse. The Docker tag exists.
+- The Apify CLI also rejected `input_schema.json` because `editor` was missing. Fixed.
+- Problem 3: with `browserforge` 2.1.0 the import works, but every page fails with
+  `FileNotFoundError: browserforge/injectors/data/utils.js...`. With 1.2.3 it works.
+  Newer playwright and pydantic were not tested on their own.
+- Problem 5: `lru_cache` fails only when a result is reused *later*. Two equal calls inside
+  one `asyncio.gather` work. So the bug was hidden and did not break a normal run.
+- Tests (fake local shop): 2 of 4 failed before the fixes, 4 of 4 pass now.
+- The Docker image was changed but not built or run yet.

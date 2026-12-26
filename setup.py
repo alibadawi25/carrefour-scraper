@@ -30,8 +30,11 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
-        "apify>=2.7.3",
-        "crawlee[playwright]>=0.6.12",
+        "apify==2.7.3",
+        "crawlee[playwright]==0.6.12",
+        "playwright==1.56.0",
+        "pydantic==2.11.10",
+        "browserforge==1.2.3",
         "beautifulsoup4>=4.12.0",
         "lxml>=4.9.0",
         "httpx>=0.25.0",
