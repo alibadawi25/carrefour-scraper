@@ -5,6 +5,8 @@ Crawls both Arabic and English product pages, then merges them by SKU.
 
 from __future__ import annotations
 import asyncio
+import logging
+import os
 import xml.etree.ElementTree as ET
 import json
 import time
@@ -33,10 +35,7 @@ JSON_LD_TIMEOUT_MS = 5000
 
 # Performance tracking
 performance_stats = {
-    'playwright_pages': 0,
-    'playwright_time': 0,
-    'button_clicks': 0,
-    'next_data_extractions': 0
+    'playwright_pages': 0
 }
 
 
@@ -108,7 +107,7 @@ async def _fetch_child_sitemaps(
     if not sitemaps:
         return []
     
-    Actor.log.info(f'Found sitemap index with {len(sitemaps)} sitemaps')
+    Actor.log.debug(f'Found sitemap index with {len(sitemaps)} sitemaps')
     
     product_sitemaps = []
     for sitemap in sitemaps:
@@ -118,7 +117,7 @@ async def _fetch_child_sitemaps(
                 product_sitemaps.append(loc_elem.text)
     
     lang_filter_str = language_filter or "none"
-    Actor.log.info(
+    Actor.log.debug(
         f'Found {len(product_sitemaps)} product sitemaps '
         f'(filter: {lang_filter_str})'
     )
@@ -137,7 +136,7 @@ async def _fetch_child_sitemaps(
         else:
             urls.extend(result)
     
-    Actor.log.info(f'Total URLs collected: {len(urls)}')
+    Actor.log.debug(f'Total URLs collected: {len(urls)}')
     return urls
 
 
@@ -156,7 +155,7 @@ async def fetch_sitemap_product_urls(
         List of product URLs
     """
     try:
-        Actor.log.info(f'Fetching sitemap from: {sitemap_url}')
+        Actor.log.debug(f'Fetching sitemap from: {sitemap_url}')
 
         client = httpx.AsyncClient(
             timeout=SITEMAP_TIMEOUT,
@@ -168,7 +167,7 @@ async def fetch_sitemap_product_urls(
             response = await client.get(sitemap_url)
             status = response.status_code
             length = len(response.content)
-            Actor.log.info(
+            Actor.log.debug(
                 f'Received response (status: {status}, length: {length})'
             )
 
@@ -331,7 +330,7 @@ def _limit_urls_balanced(
     limited_urls = ar_urls[:ar_limit] + en_urls[:en_limit]
     all_urls = list(set(limited_urls))
     
-    Actor.log.info(
+    Actor.log.debug(
         f'Limited to {len(all_urls)} unique URLs '
         f'(AR: {ar_limit}, EN: {en_limit})'
     )
@@ -395,14 +394,12 @@ async def _fetch_nutrition_for_products(
             barcodes.append(barcode)
     
     Actor.log.info(
-        f'Fetching nutrition facts for {len(barcodes)} products '
-        f'in parallel...'
+        f'STEP 4: Ask Open Food Facts about {len(barcodes)} barcodes'
     )
     
     tasks = [fetch_nutrition_facts(bc) for bc in barcodes]
     results = await asyncio.gather(*tasks, return_exceptions=True)
     
-    Actor.log.info('Nutrition facts fetched')
     return dict(zip(barcodes, results))
 
 
@@ -478,38 +475,36 @@ def _create_bilingual_product(
     return bilingual_product
 
 
-def _log_performance_stats(start_time: float) -> None:
-    """Log performance statistics."""
-    total_time = time.time() - start_time
-    total_pages = performance_stats['playwright_pages']
+def _log_summary(
+    products: list[dict],
+    pages_planned: int,
+    start_time: float
+) -> None:
+    """Log a short summary with the real totals of this run."""
+    total = len(products)
+    seconds = time.time() - start_time
+    both_names = sum(
+        1 for p in products if p['arabic']['name'] and p['english']['name']
+    )
+    prices = sum(1 for p in products if p['price'])
+    barcodes = sum(1 for p in products if p['barcode'])
+    nutrition = sum(
+        1 for p in products if p['nutrition_facts'].get('per_100g')
+    )
     
-    Actor.log.info('=' * 60)
-    Actor.log.info('PERFORMANCE STATISTICS')
-    Actor.log.info('=' * 60)
-    Actor.log.info(f'Total pages processed: {total_pages}')
-    Actor.log.info(f'Total time: {total_time:.2f}s')
-    
-    if total_pages > 0:
-        avg_time = total_time / total_pages
-        Actor.log.info(f'Average per page: {avg_time:.2f}s')
-    else:
-        Actor.log.info('Average per page: N/A')
-    
-    Actor.log.info('')
-    Actor.log.info(f'Playwright pages: {total_pages}')
-    
-    if total_pages > 0:
-        pw_time = performance_stats["playwright_time"]
-        Actor.log.info(f'  Total time: {pw_time:.2f}s')
-        Actor.log.info(f'  Avg per page: {pw_time/total_pages:.2f}s')
-    
-    Actor.log.info('')
-    next_data = performance_stats["next_data_extractions"]
-    Actor.log.info(f'Description extractions from __NEXT_DATA__: {next_data}')
-    
-    btn_clicks = performance_stats["button_clicks"]
-    Actor.log.info(f'Description button clicks: {btn_clicks}')
-    Actor.log.info('=' * 60)
+    Actor.log.info('=' * 50)
+    Actor.log.info('SUMMARY')
+    Actor.log.info(
+        f'Pages read:       {performance_stats["playwright_pages"]} '
+        f'of {pages_planned}'
+    )
+    Actor.log.info(f'Products:         {total}')
+    Actor.log.info(f'  both languages: {both_names} of {total}')
+    Actor.log.info(f'  price:          {prices} of {total}')
+    Actor.log.info(f'  barcode:        {barcodes} of {total}')
+    Actor.log.info(f'  nutrition:      {nutrition} of {total}')
+    Actor.log.info(f'Total time:       {seconds:.1f} seconds')
+    Actor.log.info('=' * 50)
 
 
 async def main() -> None:
@@ -522,74 +517,61 @@ async def main() -> None:
         )
         max_pages = actor_input.get('max_pages_per_crawl', 100)
         
-        start_time = time.time()
-        Actor.log.info(
-            f'Input: sitemap_url={sitemap_url}, max_pages={max_pages}'
+        # Set ENABLE_RESOURCE_BLOCKING=false to load images and styles too
+        block_files = (
+            os.environ.get('ENABLE_RESOURCE_BLOCKING', 'true').lower() != 'false'
         )
+        
+        # Hide Crawlee's own messages, but keep its warnings and errors
+        logging.getLogger('crawlee').setLevel(logging.WARNING)
+        
+        start_time = time.time()
         
         # Temporary storage for products by SKU
         products_by_sku = {}
         Actor.products_by_sku = products_by_sku
         
-        # Fetch bilingual sitemaps
-        Actor.log.info(
-            'Fetching Arabic and English sitemaps concurrently...'
-        )
+        Actor.log.info(f'STEP 1: Read the sitemap {sitemap_url}')
         ar_urls, en_urls = await _fetch_bilingual_sitemaps(sitemap_url)
-        
-        Actor.log.info(f'Found {len(ar_urls)} Arabic URLs')
-        Actor.log.info(f'Found {len(en_urls)} English URLs')
-        
-        # Combine and deduplicate URLs
-        all_urls = list(set(ar_urls + en_urls))
-        ar_count = len(ar_urls)
-        en_count = len(en_urls)
         Actor.log.info(
-            f'Total unique URLs: {len(all_urls)} '
-            f'(AR: {ar_count}, EN: {en_count})'
+            f'Found {len(ar_urls)} Arabic and {len(en_urls)} English pages'
         )
-
+        
         # Limit URLs if needed
         if max_pages > 0:
             all_urls = _limit_urls_balanced(ar_urls, en_urls, max_pages)
-
-        # Create requests
+        else:
+            all_urls = list(set(ar_urls + en_urls))
+        
         start_urls = [Request.from_url(url) for url in all_urls]
-        Actor.log.info(f'Starting crawl with {len(start_urls)} product URLs')
+        Actor.log.info(
+            f'STEP 2: Open {len(start_urls)} pages '
+            f'(image blocking: {"on" if block_files else "off"})'
+        )
         
-        # Create crawler
         max_requests = len(start_urls) if max_pages > 0 else None
-        crawler = _create_crawler(max_requests)
-        
-        # Crawl all pages
+        crawler = _create_crawler(max_requests, block_files)
         await crawler.run(start_urls)
         
-        # Merge products by SKU
-        Actor.log.info(f'Merging {len(products_by_sku)} products by SKU...')
-        
-        # Fetch nutrition facts
+        Actor.log.info(
+            f'STEP 3: Merge Arabic and English by SKU: '
+            f'{performance_stats["playwright_pages"]} pages -> '
+            f'{len(products_by_sku)} products'
+        )
         nutrition_cache = await _fetch_nutrition_for_products(
             products_by_sku
         )
         
-        # Create and save bilingual products
+        products = []
         for sku, lang_data in products_by_sku.items():
-            bilingual_product = _create_bilingual_product(
+            product = _create_bilingual_product(
                 sku, lang_data, nutrition_cache
             )
-            
-            ar_name = bilingual_product['arabic'].get('name', 'N/A')
-            en_name = bilingual_product['english'].get('name', 'N/A')
-            price = bilingual_product.get('price', '')
-            currency = bilingual_product.get("currency", "")
-            
-            Actor.log.info(
-                f'Merged: {ar_name} / {en_name} - {price} {currency}'
-            )
-            
-            await Actor.push_data(bilingual_product)
+            products.append(product)
+            await Actor.push_data(product)
         
-        _log_performance_stats(start_time)
+        Actor.log.info(f'STEP 5: Saved {len(products)} products')
+        _log_summary(products, len(start_urls), start_time)
 
 
 def _extract_regex_field(
@@ -661,9 +643,8 @@ async def extract_from_embedded_json(
                 desc_text = match.group(1).strip()
                 if _is_valid_description(desc_text):
                     product_data['description'] = desc_text
-                    performance_stats['next_data_extractions'] += 1
                     short_desc = desc_text[:50]
-                    Actor.log.info(
+                    Actor.log.debug(
                         f'✓ Extracted description from pdpResponse: '
                         f'{short_desc}...'
                     )
@@ -861,8 +842,7 @@ async def extract_description_with_button(
                 if await button.count() > 0:
                     await button.first.click()
                     desc_button_clicked = True
-                    performance_stats['button_clicks'] += 1
-                    Actor.log.info(f'Clicked description button ({testid})')
+                    Actor.log.debug(f'Clicked description button ({testid})')
                     break
             except Exception as e:
                 msg = f'Failed to click button with testid {testid}: {e}'
@@ -882,7 +862,7 @@ async def extract_description_with_button(
             if desc_text and len(desc_text.strip()) > 0:
                 product_data['description'] = desc_text.strip()
                 short_desc = desc_text[:60]
-                Actor.log.info(f'Extracted description: {short_desc}...')
+                Actor.log.debug(f'Extracted description: {short_desc}...')
                 return
         
         # Fallback to BeautifulSoup
@@ -924,7 +904,7 @@ async def _extract_description_with_bs4(
             if text and len(text) > 3 and nav_count < 2:
                 product_data['description'] = text
                 short_text = text[:60]
-                Actor.log.info(
+                Actor.log.debug(
                     f'Extracted description via BS4: {short_text}...'
                 )
                 break
@@ -960,7 +940,6 @@ async def extract_images(page: Any, product_data: dict) -> None:
 
 async def product_page_handler(context: PlaywrightCrawlingContext) -> None:
     """Extract product data and store by SKU for later merging."""
-    start_time = time.time()
     url = str(context.request.url)
     page = context.page
     
@@ -1020,13 +999,8 @@ async def product_page_handler(context: PlaywrightCrawlingContext) -> None:
     
     Actor.products_by_sku[sku][language] = product_data
     
-    # Log performance
-    elapsed = time.time() - start_time
     performance_stats['playwright_pages'] += 1
-    performance_stats['playwright_time'] += elapsed
     
     name = product_data["product_name"]
-    Actor.log.info(
-        f'[Playwright] Extracted ({language}): {name} - '
-        f'SKU: {sku} ({elapsed:.2f}s)'
-    )
+    count = performance_stats['playwright_pages']
+    Actor.log.info(f'  page {count:>2}  [{language}]  SKU {sku}  {name}')
