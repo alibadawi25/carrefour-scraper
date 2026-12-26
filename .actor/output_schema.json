@@ -1,6 +1,8 @@
 {
   "actorOutputSchemaVersion": 1,
-    "title": "Carrefour Egypt Product Scraper Output",
+  "title": "Carrefour Egypt Product Scraper Output",
+  "properties": {
+    "overview": {
       "type": "string",
       "title": "Dataset Overview",
       "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
