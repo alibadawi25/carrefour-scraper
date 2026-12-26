@@ -41,7 +41,7 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 | 1:00 | 3. Excel result | Excel, sheet "Products" |
 | 1:20 | 4. Wrong barcode | `src/main.py` line 721 |
 | 1:50 | 5. Two bugs I found | `src/main.py` lines 374 and 42 |
-| 2:25 | 6. Deployment | `Dockerfile` |
+| 2:25 | 6. Deployment | `Dockerfile`, then maybe the Apify run |
 | 2:45 | 7. What is next | Terminal with the summary |
 
 ### 1. The problem (20 s)
@@ -117,18 +117,20 @@ Say it openly: "I used AI tools to help me find and fix these problems. I checke
 
 Show `Dockerfile` line 2.
 
-- The plan is Apify, a cloud platform for scrapers
-- The old image had no browser, so Playwright could not work there
-- Three config files were also broken
-- I fixed both. **This version is not in the cloud yet**, so today it runs on my laptop
+- It runs on Apify, a cloud platform for scrapers
+- The old image had Playwright, but no browser. On my laptop it worked, because the browser was there
+- Now I use an image that already has the browser inside. Some config files were broken too
+- I tested it with one small cloud run: 10 pages, 5 products, 65 seconds, about 2 US cents
+- The shop did not block it. That was only one small run, so I don't know about a large one
 
-Change the last point only after a real cloud run.
+Optional: show the finished run in the Apify Console. Do not open Settings, because tokens are there.
 
 ### 7. What I would still optimize (15 s)
 
 - Read the page data as real JSON, not with text search
 - Pair Arabic and English pages by SKU before opening them. For large runs a few pairs do not match
 - Test whether a simple HTTP request is enough, without a browser
+- Find out why each page is slower in the cloud than on my laptop
 
 ## Checklist before recording
 

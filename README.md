@@ -144,7 +144,17 @@ apify info   # check that this is the right account
 apify push
 ```
 
-**Status:** the current version was not deployed yet. The Actor config files pass the checks, but the Docker image was not built and there was no cloud run with this version.
+**Status:** built and tested on Apify on 26 December 2026, as a private Actor with one run and no paid proxies.
+
+| What | Result |
+| --- | --- |
+| Pages read | 10 of 10 |
+| Products | 5, all with both names, a price and a barcode |
+| Nutrition facts | 4 of 5 (the other product is a broom) |
+| Time | 65.3 seconds |
+| Cost shown by Apify | about 0.02 US dollars |
+
+The names, prices and barcodes were the same as in the laptop run. The cloud run was slower for each page than the laptop. The reason was not checked yet. This was one small run, so it does not show how the shop reacts to a large one.
 
 ### Tests
 

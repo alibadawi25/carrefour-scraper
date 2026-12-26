@@ -48,8 +48,8 @@ Confirm each problem before fixing it.
 ## Phase 3: Apify (bonus)
 
 - [x] 1. `apify info` shows the owner's own account (checked again after a new sign-in)
-- [ ] 2. Ask before `apify push`, then one 20-page run
-- [ ] 3. If the store blocks Apify: no workaround and no paid proxies. Write down what happened
+- [x] 2. Ask before `apify push`, then one 20-page run (changed to 10 pages by the owner)
+- [x] 3. Not needed, the store did not block the run. If the store blocks Apify: no workaround and no paid proxies. Write down what happened
 
 ## Phase 4: Clean up
 
@@ -94,3 +94,7 @@ Real results only, newest last.
   settings worked.
 - The Docker image was not built: the laptop had only 12 GB of free disk space.
 - `dataset_schema.json` was valid JSON but not in Apify's format. Fixed before the first upload.
+- Apify: the image was built without errors (first real test of the Dockerfile). One private
+  run without paid proxies: 10 of 10 pages, 5 products, both names 5/5, price 5/5,
+  barcode 5/5, nutrition 4/5, 65.3 s, about 0.02 US dollars, 4096 MB memory. Names, prices
+  and barcodes are equal to the laptop run. Slower per page than the laptop, reason not checked.
