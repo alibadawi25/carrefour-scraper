@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-26
+
+### Fixed
+
+- Three Actor config files were not valid JSON
+- The Docker image had no browser
+- `playwright`, `pydantic` and `browserforge` are pinned, because a newer `browserforge` breaks crawlee 0.6.12
+- Images and styles are now blocked before the page opens, not after
+- `lru_cache` on async functions is replaced by a small async cache
+- A product name with "&" was replaced by "Pack Size"
+- A barcode is never taken from another product
+
+### Changed
+
+- Shorter log with a summary, easier Excel file, tests with a local fake shop
+- Old performance numbers were removed. See the README for measured numbers
+
 ## [1.0.0] - 2026-03-02
 
 ### ✨ Added
@@ -22,13 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Smart availability detection across languages
 - Docker support for containerized deployment
 - Apify Actor configuration for cloud deployment
-
-### 🚀 Performance
-
-- 50% speed improvement through parallel processing
-- 70% network traffic reduction via resource blocking
-- 80% reduction in redundant API calls through caching
-- Average processing time: ~0.45s per product page
 
 ### 📝 Documentation
 
@@ -59,7 +69,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [ ] SQLite/PostgreSQL storage backend
 - [ ] Incremental scraping (only changed products)
 - [ ] Web dashboard for monitoring
-- [ ] Unit tests and integration tests
 - [ ] Price history tracking
 - [ ] Product comparison features
 - [ ] Email notifications for availability changes
@@ -68,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version History
 
+- **1.1.0** (2026-12-26) - Fixes, tests and measured numbers
 - **1.0.0** (2026-03-02) - Initial release with full bilingual support
 
 ---

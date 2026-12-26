@@ -1,6 +1,6 @@
 # 🛒 Carrefour Bilingual Product Scraper
 
-> **Intelligent web scraper** that extracts and merges Arabic/English product data from Carrefour's e-commerce platform across all regions (Saudi Arabia, Egypt, UAE, etc.), enriched with nutrition facts from Open Food Facts API.
+> A web scraper that extracts and merges Arabic/English product data from the Carrefour Saudi Arabia website, enriched with nutrition facts from Open Food Facts API.
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Apify](https://img.shields.io/badge/Apify-Actor-00D4AA)](https://apify.com)
@@ -12,7 +12,7 @@
 
 **This project is intended for non-commercial use only.**
 
-- ✅ Respects Carrefour's `robots.txt` directives
+- ⚠️ The scraper does not check `robots.txt` by itself. Check it before you run a large crawl
 - ✅ Only accesses publicly available product pages and sitemaps
 - ⚠️ Users are responsible for compliance with Carrefour's Terms of Service
 - ⚠️ Do not use scraped data for commercial purposes without permission
@@ -23,13 +23,11 @@
 
 ## ✨ Key Features
 
-- � **Multi-Region Support** - Works with Carrefour sites across Saudi Arabia, Egypt, UAE, and other regions
-- �🌐 **Bilingual Support** - Crawls both Arabic and English product pages, intelligently merges by SKU
-- ⚡ **High Performance** - Parallel processing, LRU caching, and resource blocking achieve 50%+ speed improvement
-- 🥗 **Nutrition Enrichment** - Integrates Open Food Facts API for comprehensive nutrition data (50,000+ products)
-- 🎯 **Smart Extraction** - Multi-phase fallback strategy (embedded JSON → JSON-LD → DOM → button clicks) ensures 99% success rate
-- 📊 **Production Ready** - Comprehensive error handling, logging, and performance metrics
-- 📦 **Export to Excel** - Includes utility to flatten bilingual data into Excel format
+- 🌐 **Arabic and English** - Opens both versions of each product page and merges them by SKU
+- 🔎 **Barcode matched by SKU** - Takes a barcode only from the section that belongs to the product. If there is none, the field stays empty
+- 🥗 **Nutrition facts** - Looks up the barcode in Open Food Facts
+- ⚡ **No images or styles** - Blocks them before the page opens
+- 📊 **Excel export** - One short sheet for reading and one sheet with every field
 
 ## 🛠️ Tech Stack
 
@@ -41,15 +39,27 @@
 - **Apify SDK** - Cloud deployment and data storage
 - **Pandas + OpenPyXL** - Excel export functionality
 
-## 📊 Performance Metrics
+## 📊 Measured Results
 
-| Metric               | Value                                                 |
-| -------------------- | ----------------------------------------------------- |
-| Processing Speed     | ~0.9 seconds per product (optimized)                  |
-| Network Optimization | 70% traffic reduction (blocks images/CSS)             |
-| Cache Efficiency     | 80% reduction in redundant API calls                  |
-| Success Rate         | 99% data extraction accuracy                          |
-| Concurrency          | Parallel sitemap fetching + batch nutrition API calls |
+Measured on 26 December 2026 on one Windows laptop, Carrefour Saudi Arabia, 20 pages per run.
+
+| What | Result |
+| --- | --- |
+| Pages read | 20 of 20 in every run |
+| Products | 10, all with an Arabic and an English name |
+| Price | 9 of 10 (the other product was out of stock and had no price on the site) |
+| Barcode | 10 of 10 |
+| Nutrition facts | 9 of 10 (the other product is a broom) |
+
+Image and style blocking, three runs each for time and two runs each for data:
+
+| | Blocking on | Blocking off |
+| --- | --- | --- |
+| Total time (average) | 38.0 s (35.9 to 40.0) | 40.8 s (36.8 to 43.4) |
+| Requests | about 1,410 | about 2,140 |
+| Downloaded data | about 8.2 MB | about 10.0 MB |
+
+Blocking clearly reduces requests and data. The time difference is small and the ranges overlap, so three runs are not enough to promise a speed gain. This is a small test and not a success rate for the whole shop.
 
 ## 🚀 Quick Start
 
@@ -75,7 +85,7 @@ pip install -r requirements.txt
 # Install Playwright browsers
 playwright install chromium
 
-# Run the scraper with default settings (10 products from Carrefour KSA)
+# Run the scraper (create INPUT.json first, see below)
 python -m src
 ```
 
@@ -95,31 +105,18 @@ nano storage/key_value_stores/default/INPUT.json
 code storage/key_value_stores/default/INPUT.json
 ```
 
-**Example `INPUT.json` configurations:**
+**Example `INPUT.json`:** 20 pages, which means 10 products in two languages.
 
 ```json
-// Scrape 50 products from Carrefour Saudi Arabia
 {
   "sitemap_url": "https://www.carrefourksa.com/sitemap.xml",
-  "max_pages_per_crawl": 50
+  "max_pages_per_crawl": 20
 }
 ```
 
-```json
-// Scrape 200 products from Carrefour Egypt
-{
-  "sitemap_url": "https://www.carrefouregypt.com/sitemap.xml",
-  "max_pages_per_crawl": 200
-}
-```
+Set `max_pages_per_crawl` to `0` for no limit. Be careful: the sitemap lists more than 138,000 pages.
 
-```json
-// Scrape ALL products (unlimited, be careful!)
-{
-  "sitemap_url": "https://www.carrefourksa.com/sitemap.xml",
-  "max_pages_per_crawl": 0
-}
-```
+To load images and styles too, set the environment variable `ENABLE_RESOURCE_BLOCKING=false`.
 
 Then run the scraper:
 
@@ -139,15 +136,23 @@ apify run
 
 ### Deploy to Apify Cloud
 
+The `Dockerfile` uses the image `apify/actor-python-playwright:3.13-1.56.0`, which includes the browser.
+
 ```bash
-# Login to Apify
 apify login
-
-# Deploy the actor
+apify info   # check that this is the right account
 apify push
+```
 
-# Run on Apify platform
-# Visit https://console.apify.com/actors
+**Status:** the current version was not deployed yet. The Actor config files pass the checks, but the Docker image was not built and there was no cloud run with this version.
+
+### Tests
+
+The tests use a small fake shop on your own computer, so they need no internet.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -v
 ```
 
 ## 📥 Input Configuration Reference
@@ -156,14 +161,10 @@ apify push
 
 | Parameter             | Type    | Required | Default                                    | Description                                                       |
 | --------------------- | ------- | -------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| `sitemap_url`         | String  | No       | `https://www.carrefourksa.com/sitemap.xml` | URL of the Carrefour sitemap (supports KSA, Egypt, UAE, etc.)     |
-| `max_pages_per_crawl` | Integer | No       | `10`                                       | Maximum number of products to scrape per run (set 0 for unlimited) |
+| `sitemap_url`         | String  | Yes      | `https://www.carrefouregypt.com/sitemap.xml` | URL of the Carrefour sitemap |
+| `max_pages_per_crawl` | Integer | No       | `100`                                      | Maximum number of **pages** (not products). One product has two pages. `0` = no limit |
 
-**Supported Carrefour Regions:**
-- 🇸🇦 Saudi Arabia: `https://www.carrefourksa.com/sitemap.xml`
-- 🇪🇬 Egypt: `https://www.carrefouregypt.com/sitemap.xml`
-- 🇦🇪 UAE: `https://www.carrefouruae.com/sitemap.xml`
-- And more regional Carrefour sites with similar structure
+Only Carrefour Saudi Arabia (`https://www.carrefourksa.com/sitemap.xml`) was tested in December 2026. Other regions were not tested again.
 
 ## 📤 Output Data Format
 
@@ -234,7 +235,7 @@ python export_to_excel.py
 # Output: carrefour_products.xlsx
 ```
 
-The Excel file contains flattened bilingual product data with separate columns for Arabic/English names, descriptions, categories, and nutrition facts.
+The sheet "Products" is short and easy to read. The sheet "All data" has every field.
 
 ## 🏗️ Project Structure
 
@@ -243,12 +244,13 @@ carrefour-scraper/
 ├── src/
 │   ├── __init__.py            # Package initialization
 │   ├── __main__.py           # Entry point
-│   └── main.py               # Main scraping logic (900+ lines)
+│   └── main.py               # Main scraping logic
 ├── storage/
 │   ├── datasets/default/     # Scraped product data (JSON)
 │   ├── key_value_stores/     # Input configuration
 │   └── request_queues/       # Crawl queue management
 ├── .actor/                   # Apify Actor configuration
+├── tests/                    # Tests with a local fake shop
 ├── export_to_excel.py        # Excel export utility
 ├── requirements.txt          # Python dependencies
 ├── Dockerfile               # Container configuration
@@ -264,19 +266,11 @@ carrefour-scraper/
 - Identifies Arabic (`_ar.xml`) and English (`_en.xml`) product sitemaps
 - Extracts product URLs in parallel
 
-### 2. **Intelligent Extraction** (Multi-Phase Strategy)
+### 2. **Reading a Page**
 
-```
-Phase 1: Embedded JSON (fastest)
-  ↓ (if missing data)
-Phase 2: JSON-LD Structured Data
-  ↓ (if missing data)
-Phase 3: DOM Extraction with Playwright
-  ↓ (if description missing)
-Phase 4: Button Click Fallback
-  ↓ (if images missing)
-Phase 5: Gallery Image Extraction
-```
+1. JSON-LD: the clean product data that the shop publishes for search engines
+2. Embedded page data: fills fields that are still empty
+3. Barcode, pack size, description and images from the page
 
 ### 3. **Bilingual Merging**
 
@@ -290,12 +284,18 @@ Phase 5: Gallery Image Extraction
 - Caches results to avoid redundant calls
 - Adds comprehensive nutrition facts per 100g and per serving
 
-### 5. **Performance Optimization**
+### 5. **Saving Work**
 
-- **Resource Blocking**: Blocks images, CSS, fonts (70% traffic reduction)
-- **LRU Caching**: Caches sitemap and nutrition API calls
-- **Parallel Processing**: Concurrent sitemap fetching and API calls
-- **Smart Extraction**: Prioritizes fast methods, falls back only when needed
+- **Blocking**: a Crawlee `pre_navigation_hook` blocks images, styles and fonts before the page opens
+- **Async cache**: a sitemap or barcode that was already requested is not requested again in the same run
+- **Parallel work**: several pages, sitemaps and nutrition requests run at the same time
+
+## ⚠️ Known Limits
+
+- The page limit takes the first Arabic and the first English pages. The two lists match for the first 369 products, then they start to differ, so a few products can miss one language in a larger run
+- Out-of-stock products can have no price, because the shop does not publish one
+- Open Food Facts is written by volunteers. Some values are missing or wrong
+- Categories are internal shop codes such as `fksa1700000`
 
 ## 🎯 Use Cases
 
@@ -307,21 +307,19 @@ Phase 5: Gallery Image Extraction
 
 ## 🛡️ Error Handling & Resilience
 
-- ✅ Comprehensive exception handling at each extraction phase
+- ✅ Exception handling in each extraction step
 - ✅ Graceful fallbacks when data is missing
 - ✅ Detailed logging for debugging
 - ✅ Request retry logic (via Crawlee)
 - ✅ Timeout protection for external APIs
 
-## 📈 Performance Monitoring
+## 📈 Summary of Each Run
 
-The scraper tracks and reports:
+Each run ends with the real totals: pages, products, how many have both languages, a price, a barcode and nutrition facts, and the total time.
 
-- Total pages processed
-- Average time per page
-- Playwright rendering time
-- Button click vs. JSON extraction ratio
-- Network request stats
+## 🤖 Use of AI Tools
+
+I used AI tools to help find and fix problems in this project, and to write tests and documentation.
 
 ## 🤝 Contributing
 
@@ -329,7 +327,7 @@ Contributions are welcome! Areas for improvement:
 
 - Add more export formats (CSV, SQLite, PostgreSQL)
 - Implement incremental updates (only scrape changed products)
-- Add unit tests and integration tests
+- Add more tests
 - Create CLI interface for standalone usage
 - Build REST API wrapper with FastAPI
 - Add web dashboard for monitoring scrapes
