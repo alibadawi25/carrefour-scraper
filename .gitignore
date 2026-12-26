@@ -79,6 +79,7 @@ main_old.py
 
 # Temporary/Debug files
 test_*.py
+!tests/test_*.py
 analyze_*.py
 debug_*.html
 product_page_*.html

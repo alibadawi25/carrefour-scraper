@@ -9,11 +9,15 @@ import xml.etree.ElementTree as ET
 import json
 import time
 import re
-from functools import lru_cache
+from functools import wraps
 from typing import Any
 
 from apify import Actor
-from crawlee.crawlers import PlaywrightCrawler, PlaywrightCrawlingContext
+from crawlee.crawlers import (
+    PlaywrightCrawler,
+    PlaywrightCrawlingContext,
+    PlaywrightPreNavCrawlingContext,
+)
 from crawlee import Request
 from bs4 import BeautifulSoup
 import httpx
@@ -33,6 +37,23 @@ performance_stats = {
     'button_clicks': 0,
     'next_data_extractions': 0
 }
+
+
+def async_cache(func):
+    """Remember the result of an async function.
+
+    lru_cache would store the coroutine, and a coroutine can be awaited
+    only once. A task can be awaited many times, so we store the task.
+    """
+    tasks = {}
+
+    @wraps(func)
+    async def wrapper(*args):
+        if args not in tasks:
+            tasks[args] = asyncio.create_task(func(*args))
+        return await tasks[args]
+
+    return wrapper
 
 
 def _find_loc_element(element: ET.Element) -> ET.Element | None:
@@ -119,7 +140,7 @@ async def _fetch_child_sitemaps(
     return urls
 
 
-@lru_cache(maxsize=32)
+@async_cache
 async def fetch_sitemap_product_urls(
     sitemap_url: str,
     language_filter: str = None
@@ -201,7 +222,7 @@ def _extract_serving_nutriments(nutriments: dict) -> dict:
     return {k: v for k, v in per_serving.items() if v is not None}
 
 
-@lru_cache(maxsize=128)
+@async_cache
 async def fetch_nutrition_facts(barcode: str) -> dict:
     """Fetch nutrition facts from Open Food Facts API with caching.
 
@@ -331,6 +352,30 @@ def _get_browser_launch_options() -> dict:
             '--disable-features=VizDisplayCompositor'
         ]
     }
+
+
+def _create_crawler(
+    max_requests: int | None,
+    block_files: bool = True
+) -> PlaywrightCrawler:
+    """Create the browser crawler."""
+    crawler = PlaywrightCrawler(
+        max_requests_per_crawl=max_requests,
+        request_handler=product_page_handler,
+        headless=True,
+        browser_type='chromium',
+        browser_launch_options=_get_browser_launch_options()
+    )
+    if block_files:
+        crawler.pre_navigation_hook(block_images_and_styles)
+    return crawler
+
+
+async def block_images_and_styles(
+    context: PlaywrightPreNavCrawlingContext
+) -> None:
+    """Block images, styles and fonts. Runs before the page is opened."""
+    await context.block_requests()
 
 
 async def _fetch_nutrition_for_products(
@@ -513,13 +558,7 @@ async def main() -> None:
         
         # Create crawler
         max_requests = len(start_urls) if max_pages > 0 else None
-        crawler = PlaywrightCrawler(
-            max_requests_per_crawl=max_requests,
-            request_handler=product_page_handler,
-            headless=True,
-            browser_type='chromium',
-            browser_launch_options=_get_browser_launch_options()
-        )
+        crawler = _create_crawler(max_requests)
         
         # Crawl all pages
         await crawler.run(start_urls)
@@ -928,10 +967,6 @@ async def product_page_handler(context: PlaywrightCrawlingContext) -> None:
     start_time = time.time()
     url = str(context.request.url)
     page = context.page
-    
-    # Block resources to speed up page loads
-    block_pattern = '**/*.{png,jpg,jpeg,gif,svg,css,woff,woff2,ttf}'
-    await page.route(block_pattern, lambda route: route.abort())
     
     # Detect language
     if '/ar/' in url:
