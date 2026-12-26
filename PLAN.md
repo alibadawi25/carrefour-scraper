@@ -47,8 +47,7 @@ Confirm each problem before fixing it.
 
 ## Phase 3: Apify (bonus)
 
-- [ ] 1. **STOPPED:** the CLI is signed in to an account that is not the owner's. Nothing was
-      run there. The owner must run `apify login` first. `apify info` must show the owner's own account. Any other account: stop
+- [x] 1. `apify info` shows the owner's own account (checked again after a new sign-in)
 - [ ] 2. Ask before `apify push`, then one 20-page run
 - [ ] 3. If the store blocks Apify: no workaround and no paid proxies. Write down what happened
 
@@ -94,3 +93,4 @@ Real results only, newest last.
 - A plain headless Playwright browser was refused by the shop; Crawlee's default browser
   settings worked.
 - The Docker image was not built: the laptop had only 12 GB of free disk space.
+- `dataset_schema.json` was valid JSON but not in Apify's format. Fixed before the first upload.
