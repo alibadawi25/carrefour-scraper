@@ -21,7 +21,12 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 - Prepared an n8n automation setup there. It was not live yet when I left
 
 **What I enjoy most (40 s)**
-- TODO: my own answer, with one small real example
+- Four words: **build, compare, improve, happy**
+- I build a first version, then I try to make it better and faster
+- I compare the runs: is it faster, and is the quality still the same?
+- I go on until I like the result
+- Example: first a scraper for many stores, then I focused on one store.
+  I blocked the images and compared: same products, a third fewer requests
 
 **Bridge to part 2 (10 s)**
 - "Next, I will show you something I built: a scraper for a supermarket website"
