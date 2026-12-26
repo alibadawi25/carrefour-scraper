@@ -63,6 +63,8 @@ Confirm each problem before fixing it.
 - [x] 2. Ask the owner what they enjoy most in their work and use their own answer
 - [ ] 3. Quiz, one question at a time: pre-navigation hook, async cache, SKU merge,
       barcode matching, Dockerfile
+      - First round done for all five. Repeat the async cache and the Dockerfile once
+        without help (library is not the browser), then tick this box
 - [ ] 4. Review what the owner would say for each part and suggest a simpler version
 
 ## Results log
