@@ -745,8 +745,10 @@ async def extract_barcode(page: Any, product_data: dict) -> None:
             if attr_start == -1:
                 break
             
-            # Extract chunk after this additionalAttributes (5KB should be enough)
-            chunk_end = min(attr_start + 5000, len(content))
+            # One section ends where the next one begins, so we never read
+            # the barcode of another product
+            next_start = content.find('additionalAttributes', attr_start + 1)
+            chunk_end = next_start if next_start != -1 else len(content)
             attr_chunk = content[attr_start:chunk_end]
             
             # Check if this section has our productId/SKU

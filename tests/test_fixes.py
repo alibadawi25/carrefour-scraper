@@ -135,10 +135,9 @@ class FakePage:
 def test_barcode_must_belong_to_our_sku():
     other = r'additionalAttributes {\"productId\":\"999\",\"barcode\":\"1111111111111\"}'
     ours = r'additionalAttributes {\"productId\":\"123\",\"barcode\":\"2222222222222\"}'
-    space = ' ' * 6000
 
     found = {'sku': '123'}
-    run(scraper.extract_barcode(FakePage(other + space + ours), found))
+    run(scraper.extract_barcode(FakePage(other + ours), found))
     assert found['barcode'] == '2222222222222'
 
     missing = {'sku': '123'}

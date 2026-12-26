@@ -24,7 +24,7 @@ NUTRIENTS = {
 
 # Column name -> width on the "Products" sheet
 READABLE_COLUMNS = {
-    'SKU': 11, 'English name': 44, 'Arabic name': 40, 'Price': 9,
+    'SKU': 11, 'English name': 50, 'Arabic name': 40, 'Price': 9,
     'Currency': 10, 'Stock': 13, 'Barcode': 17, 'Nutri-Score': 12,
     'kcal / 100g': 12, 'Sugar / 100g': 13, 'Protein / 100g': 15,
 }
