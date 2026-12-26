@@ -35,25 +35,26 @@ Confirm each problem before fixing it.
 
 - [x] 1. New `.venv` in this folder (not the old one in the parent folder), install
       requirements and Playwright Chromium
-- [ ] 2. Real run: `https://www.carrefourksa.com/sitemap.xml`, limit 20 pages. Check both
+- [x] 2. Real run: `https://www.carrefourksa.com/sitemap.xml`, limit 20 pages. Check both
       names, price, barcode, nutrition. If the site changed, find the cause first
   - Check: does the page limit pick Arabic and English pages of the *same* products?
   - Check: `extract_barcode` has a fallback that takes *any* barcode on the page.
     That can bring the wrong-barcode bug back
-- [ ] 3. Excel export that is easy to read, with Arabic shown correctly
-- [ ] 4. Clear log that ends with a short summary of real totals and time
-- [ ] 5. Three runs, then image blocking on against off, with measured numbers
-- [ ] 6. Save one good run and its Excel file as a backup (local; `*.xlsx` is git-ignored)
+- [x] 3. Excel export that is easy to read, with Arabic shown correctly
+- [x] 4. Clear log that ends with a short summary of real totals and time
+- [x] 5. Three runs, then image blocking on against off, with measured numbers
+- [x] 6. Save one good run and its Excel file as a backup (local; `*.xlsx` is git-ignored)
 
 ## Phase 3: Apify (bonus)
 
-- [ ] 1. `apify info` must show the owner's own account. Any other account: stop
+- [ ] 1. **STOPPED:** the CLI is signed in to an account that is not the owner's. Nothing was
+      run there. The owner must run `apify login` first. `apify info` must show the owner's own account. Any other account: stop
 - [ ] 2. Ask before `apify push`, then one 20-page run
 - [ ] 3. If the store blocks Apify: no workaround and no paid proxies. Write down what happened
 
 ## Phase 4: Clean up
 
-- [ ] README: remove the old 80%, 70%, 50% and 99% claims; use only numbers measured now
+- [x] README: remove the old 80%, 70%, 50% and 99% claims; use only numbers measured now
 
 ## Phase 5: Present
 
@@ -77,3 +78,17 @@ Real results only, newest last.
   one `asyncio.gather` work. So the bug was hidden and did not break a normal run.
 - Tests (fake local shop): 2 of 4 failed before the fixes, 4 of 4 pass now.
 - The Docker image was changed but not built or run yet.
+- Real site, 20 pages: 20 of 20 pages read in every run, 10 products, both names 10/10,
+  price 9/10 (one product is out of stock and has no price on the site), barcode 10/10,
+  nutrition 9/10 (the other one is a broom).
+- For the 9 products Open Food Facts knows, its product name matched the shop's product.
+- Found and fixed on the real site: a name with "&" became "Pack Size"; a barcode could
+  still come from another product (fallback, and a search window that was too wide).
+- Time, three runs each: blocking on 40.0 / 35.9 / 38.1 s, off 36.8 / 43.4 / 42.3 s.
+- Data, two runs each: on 8.3 / 8.0 MB and 1407 / 1411 requests, off 10.1 / 9.8 MB and
+  2168 / 2118 requests.
+- The page limit pairs Arabic and English correctly up to position 369 of the sitemap.
+  In the first 1000, 992 products have both languages. Not fixed, listed as a known limit.
+- A plain headless Playwright browser was refused by the shop; Crawlee's default browser
+  settings worked.
+- The Docker image was not built: the laptop had only 12 GB of free disk space.
