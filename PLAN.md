@@ -58,7 +58,7 @@ Confirm each problem before fixing it.
 
 ## Phase 5: Present
 
-- [ ] 1. `DEMO.md`: speaking points for part 1, timed steps for part 2 with exact commands
+- [x] 1. `DEMO.md`: speaking points for part 1, timed steps for part 2 with exact commands
       and lines, checklist before recording, backup plan, eight likely questions
 - [ ] 2. Ask the owner what they enjoy most in their work and use their own answer
 - [ ] 3. Quiz, one question at a time: pre-navigation hook, async cache, SKU merge,
