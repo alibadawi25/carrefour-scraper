@@ -1,6 +1,12 @@
 # Demo guide
 
-Two videos, 2 to 3 minutes each. Use the points as reminders. Do not read them out.
+Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not read them out.
+
+**Recording tips**
+- Record part 1 and part 2 separately. Make two or three takes and keep the best one
+- A small mistake is fine. Correct yourself and go on
+- If you get stuck, stop, breathe and start that step again. You can cut it later
+- If you cut the waiting time of the run, say so: "I cut the waiting time here"
 
 ## Part 1: About me (2 to 3 minutes)
 
@@ -135,7 +141,7 @@ Arabic can look broken in the terminal. That is only the terminal. Show Arabic i
 
 ## Backup plan
 
-Wait 60 seconds at most. Then say: "The site is not answering now. This is a run I saved earlier." Show the saved run. Do not pretend it is live.
+If the run fails, stop the recording, wait a few minutes and record again. If it still fails on the last day, show the saved run and say: "This is a run I saved earlier." Do not pretend it is live.
 
 ```powershell
 Get-Content backup\good_run\log.txt -Encoding utf8
@@ -148,6 +154,8 @@ start backup\good_run\carrefour_products_backup.xlsx
 The `backup` folder is only on this laptop, not on GitHub.
 
 ## Eight likely questions
+
+Nobody asks these during the video. They may come later, in a message or a call.
 
 1. **Why a browser and not simple HTTP requests?**
    I started with a browser because the page uses a lot of JavaScript. The main data is in the HTML, so simple requests may be enough. I have not tested that yet.
