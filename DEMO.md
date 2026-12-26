@@ -10,15 +10,16 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 
 ## Part 1: About me (2 to 3 minutes)
 
-**Who I am (30 s)**
-- Ali, from Cairo
-- Computer science graduate, now doing my master's
+**Who I am (20 s)**
+- Ali, from Cairo in Egypt
+- Graduated in computer science last summer, second in my department
+- Now doing my master's, and part-time teaching assistant this term
 
 **What I work on (60 s)**
-- Web apps and automation, with Python and React
+- I like to try new things: started with desktop apps and games
+- Now mostly web apps and automation, with Python and React
 - Co-author of an IEEE paper about fine-tuning small language models
 - Just finished a DevOps trainee role
-- Prepared an n8n automation setup there. It was not live yet when I left
 
 **What I enjoy most (40 s)**
 - Four words: **build, compare, improve, happy**
