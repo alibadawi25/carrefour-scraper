@@ -29,6 +29,7 @@ OFF_API_BASE = 'https://world.openfoodfacts.org/api/v2/product'
 MAX_LINE_LENGTH = 100
 SITEMAP_TIMEOUT = 30.0
 API_TIMEOUT = 10.0
+JSON_LD_TIMEOUT_MS = 5000
 
 # Performance tracking
 performance_stats = {
@@ -617,7 +618,7 @@ async def extract_from_embedded_json(
     page: Any,
     product_data: dict
 ) -> None:
-    """Extract data from embedded JavaScript (Phase 1).
+    """Extract data from embedded JavaScript (Phase 2).
     
     Args:
         page: Playwright page object
@@ -673,7 +674,7 @@ async def extract_from_embedded_json(
 
 
 async def extract_from_json_ld(page: Any, product_data: dict) -> bool:
-    """Extract data from JSON-LD structured data (Phase 2).
+    """Extract data from JSON-LD structured data (Phase 1).
     
     Args:
         page: Playwright page object
@@ -684,7 +685,9 @@ async def extract_from_json_ld(page: Any, product_data: dict) -> bool:
     """
     try:
         selector = 'script[type="application/ld+json"]'
-        json_ld_content = await page.locator(selector).first.inner_text()
+        json_ld_content = await page.locator(selector).first.inner_text(
+            timeout=JSON_LD_TIMEOUT_MS
+        )
         structured_data = json.loads(json_ld_content)
         
         if not isinstance(structured_data, dict):
@@ -752,9 +755,9 @@ async def extract_barcode(page: Any, product_data: dict) -> None:
             Actor.log.debug('No SKU available for barcode extraction')
             return
         
-        # Find ALL additionalAttributes sections and look for the one matching our SKU
+        # Find ALL additionalAttributes sections and look for the one matching our SKU.
+        # If none matches we leave the barcode empty: empty is better than wrong.
         search_pos = 0
-        found = False
         
         while True:
             attr_start = content.find('additionalAttributes', search_pos)
@@ -773,21 +776,14 @@ async def extract_barcode(page: Any, product_data: dict) -> None:
                 barcode_match = re.search(r'\\"barcode\\":\\"(\d{8,14})\\"', attr_chunk)
                 if barcode_match:
                     product_data['barcode'] = barcode_match.group(1)
-                    Actor.log.info(f'✓ Extracted barcode {barcode_match.group(1)} from additionalAttributes matching SKU {sku}')
-                    found = True
+                    Actor.log.debug(f'Barcode {barcode_match.group(1)} matches SKU {sku}')
                     break
                 else:
                     Actor.log.debug(f'Found additionalAttributes for SKU {sku} but no barcode in it')
             
             # Move to next occurrence
             search_pos = attr_start + 1
-        
-        if not found:
-            # Fallback: try simple pattern in full content
-            barcode_match = re.search(r'barcode\\":\\"(\d{8,14})\\"', content)
-            if barcode_match:
-                product_data['barcode'] = barcode_match.group(1)
-                Actor.log.debug(f'Extracted barcode from fallback pattern: {barcode_match.group(1)}')
+    
     except Exception as e:
         Actor.log.debug(f'Failed to extract barcode: {e}')
 
@@ -994,14 +990,11 @@ async def product_page_handler(context: PlaywrightCrawlingContext) -> None:
         'availability': 'Unknown',
     }
     
-    # Phase 1: Extract from embedded JSON
-    await extract_from_embedded_json(page, product_data)
+    # Phase 1: JSON-LD, the clean product data the shop publishes for search engines
+    await extract_from_json_ld(page, product_data)
     
-    # Phase 2: Fallback to JSON-LD
-    if not product_data['sku'] or not product_data['product_name']:
-        success = await extract_from_json_ld(page, product_data)
-        if not success:
-            return
+    # Phase 2: Fill what is still empty from the embedded page data
+    await extract_from_embedded_json(page, product_data)
     
     # Validate SKU
     if not product_data['sku']:

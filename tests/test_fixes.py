@@ -1,4 +1,4 @@
-"""Tests for two bugs, using a small fake shop on this computer (no internet).
+"""Tests for the bugs we fixed, using a small fake shop on this computer (no internet).
 
 Run with:  .venv\\Scripts\\python -m pytest tests -v
 """
@@ -24,10 +24,19 @@ run = asyncio.new_event_loop().run_until_complete
 
 PRODUCT_PAGE = r"""<html><head><title>Fake milk</title>
 <link rel="stylesheet" href="/style.css">
-<script src="/app.js"></script></head>
+<script src="/app.js"></script>
+<script type="application/ld+json">{"name": "Fake milk 1L", "sku": "123"}</script></head>
 <body><img src="/photo.jpg?im=Resize=400">
 <script>self.data = "pdpResponse {\"title\":\"Fake milk 1L\",\"sku\":\"123\",
 \"description\":\"A fake product for the test\"}"</script>
+</body></html>"""
+
+# On the real site "&" is stored as \\u0026amp; and the next title is "Pack Size".
+AND_SIGN_PAGE = r"""<html><head><title>Cream</title>
+<script type="application/ld+json">{"name": "Cream & Cooking 1L", "sku": "456"}</script>
+</head><body>
+<script>self.data = "pdpResponse {\"title\":\"Cream \u0026amp; Cooking 1L\"},
+{\"title\":\"Pack Size\"}"</script>
 </body></html>"""
 
 SITEMAP = """<?xml version="1.0"?>
@@ -44,6 +53,8 @@ def shop():
         def do_GET(self):
             requested.append(self.path.split('?')[0])
             body = SITEMAP if self.path.endswith('.xml') else PRODUCT_PAGE
+            if self.path.endswith('/456'):
+                body = AND_SIGN_PAGE
             kind = 'text/html'
             if self.path == '/app.js':
                 body, kind = '', 'text/javascript'
@@ -107,3 +118,36 @@ def test_sitemap_result_can_be_reused_and_is_downloaded_once(shop):
 
     assert first == second == ['http://shop/en/p/123']
     assert requested == ['/s.xml']                      # one download, not two
+
+
+# --- Wrong values found on the real site ---
+
+class FakePage:
+    """A page that only knows its HTML."""
+
+    def __init__(self, html):
+        self.html = html
+
+    async def content(self):
+        return self.html
+
+
+def test_barcode_must_belong_to_our_sku():
+    other = r'additionalAttributes {\"productId\":\"999\",\"barcode\":\"1111111111111\"}'
+    ours = r'additionalAttributes {\"productId\":\"123\",\"barcode\":\"2222222222222\"}'
+    space = ' ' * 6000
+
+    found = {'sku': '123'}
+    run(scraper.extract_barcode(FakePage(other + space + ours), found))
+    assert found['barcode'] == '2222222222222'
+
+    missing = {'sku': '123'}
+    run(scraper.extract_barcode(FakePage(other), missing))
+    assert not missing.get('barcode')                   # empty is better than wrong
+
+
+def test_name_with_and_sign_is_read_correctly(shop):
+    address, _ = shop
+    Actor.products_by_sku = {}
+    run(scraper._create_crawler(1).run([f'{address}/en/p/456']))
+    assert Actor.products_by_sku['456']['en']['product_name'] == 'Cream & Cooking 1L'
