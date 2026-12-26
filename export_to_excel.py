@@ -1,80 +1,134 @@
+"""Turn the last run into an Excel file.
+
+Run with:  .venv\\Scripts\\python export_to_excel.py
+
+Sheet "Products" is short and made for reading on screen.
+Sheet "All data" has every field.
+"""
+
 import json
-import pandas as pd
 from pathlib import Path
 
-# Read all JSON files from the dataset
-dataset_dir = Path('storage/datasets/default')
-json_files = sorted(dataset_dir.glob('*.json'))
+import pandas as pd
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
-data = []
-for json_file in json_files:
-    if json_file.name.startswith('__'):
-        continue  # Skip metadata files
-    
-    with open(json_file, 'r', encoding='utf-8') as f:
-        product = json.load(f)
-        
-        # Flatten the nested structure for Excel
-        row = {
-            'SKU': product.get('sku', ''),
-            'Brand': product.get('brand', ''),
-            'Price': product.get('price', ''),
-            'Currency': product.get('currency', ''),
-            'Availability': product.get('availability', ''),
-            'Size': product.get('size', ''),
-            'Barcode': product.get('barcode', ''),
-            
-            # Arabic fields
-            'Arabic_Name': product.get('arabic', {}).get('name', ''),
-            'Arabic_Category': product.get('arabic', {}).get('category', ''),
-            'Arabic_Description': product.get('arabic', {}).get('description', ''),
-            'Arabic_URL': product.get('arabic', {}).get('url', ''),
-            
-            # English fields
-            'English_Name': product.get('english', {}).get('name', ''),
-            'English_Category': product.get('english', {}).get('category', ''),
-            'English_Description': product.get('english', {}).get('description', ''),
-            'English_URL': product.get('english', {}).get('url', ''),
-            
-            # Images
-            'Main_Image': product.get('images', {}).get('main', ''),
-            'Gallery_Images': ', '.join(product.get('images', {}).get('gallery', [])),
-            
-            # Nutrition facts - General
-            'Nutriscore': product.get('nutrition_facts', {}).get('nutriscore_grade', ''),
-            'Serving_Size': product.get('nutrition_facts', {}).get('serving_size', ''),
-            
-            # Nutrition facts - Per 100g
-            'Energy_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('energy_kcal', ''),
-            'Fat_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('fat', ''),
-            'Saturated_Fat_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('saturated_fat', ''),
-            'Carbs_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('carbohydrates', ''),
-            'Sugars_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('sugars', ''),
-            'Fiber_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('fiber', ''),
-            'Protein_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('proteins', ''),
-            'Salt_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('salt', ''),
-            'Sodium_100g': product.get('nutrition_facts', {}).get('per_100g', {}).get('sodium', ''),
-            
-            # Nutrition facts - Per Serving
-            'Energy_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('energy_kcal', ''),
-            'Fat_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('fat', ''),
-            'Saturated_Fat_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('saturated_fat', ''),
-            'Carbs_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('carbohydrates', ''),
-            'Sugars_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('sugars', ''),
-            'Fiber_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('fiber', ''),
-            'Protein_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('proteins', ''),
-            'Salt_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('salt', ''),
-            'Sodium_Serving': product.get('nutrition_facts', {}).get('per_serving', {}).get('sodium', ''),
-        }
-        
-        data.append(row)
+DATASET_DIR = Path('storage/datasets/default')
+OUTPUT_FILE = 'carrefour_products.xlsx'
 
-# Create DataFrame
-df = pd.DataFrame(data)
+NUTRIENTS = {
+    'energy_kcal': 'Energy', 'fat': 'Fat', 'saturated_fat': 'Saturated_Fat',
+    'carbohydrates': 'Carbs', 'sugars': 'Sugars', 'fiber': 'Fiber',
+    'proteins': 'Protein', 'salt': 'Salt', 'sodium': 'Sodium',
+}
 
-# Export to Excel
-output_file = 'carrefour_products.xlsx'
-df.to_excel(output_file, index=False, engine='openpyxl')
+# Column name -> width on the "Products" sheet
+READABLE_COLUMNS = {
+    'SKU': 11, 'English name': 44, 'Arabic name': 40, 'Price': 9,
+    'Currency': 10, 'Stock': 13, 'Barcode': 17, 'Nutri-Score': 12,
+    'kcal / 100g': 12, 'Sugar / 100g': 13, 'Protein / 100g': 15,
+}
 
-print(f'✅ Exported {len(data)} products to {output_file}')
-print(f'Columns: {", ".join(df.columns)}')
+
+def load_products() -> list[dict]:
+    """Read all products of the last run, sorted by SKU."""
+    files = [f for f in DATASET_DIR.glob('*.json') if not f.name.startswith('__')]
+    products = [json.loads(f.read_text(encoding='utf-8')) for f in files]
+    return sorted(products, key=lambda p: p['sku'])
+
+
+def number(value):
+    """Turn '9.99' into 9.99 so Excel can sort it. Keep empty as empty."""
+    return float(value) if value not in ('', None) else None
+
+
+def readable_row(product: dict) -> dict:
+    """One short row for the "Products" sheet."""
+    nutrition = product['nutrition_facts']
+    per_100g = nutrition.get('per_100g', {})
+    grade = nutrition.get('nutriscore_grade') or ''
+    return {
+        'SKU': product['sku'],
+        'English name': product['english']['name'],
+        'Arabic name': product['arabic']['name'],
+        'Price': number(product['price']),
+        'Currency': product['currency'],
+        'Stock': product['availability'],
+        'Barcode': product['barcode'],
+        'Nutri-Score': grade.upper() if len(grade) == 1 else '',
+        'kcal / 100g': per_100g.get('energy_kcal'),
+        'Sugar / 100g': per_100g.get('sugars'),
+        'Protein / 100g': per_100g.get('proteins'),
+    }
+
+
+def full_row(product: dict) -> dict:
+    """One row with every field for the "All data" sheet."""
+    row = {
+        'SKU': product['sku'],
+        'Brand': product['brand'],
+        'Price': number(product['price']),
+        'Currency': product['currency'],
+        'Availability': product['availability'],
+        'Size': product['size'],
+        'Barcode': product['barcode'],
+    }
+    for language in ('arabic', 'english'):
+        for field in ('name', 'category', 'description', 'url'):
+            title = 'URL' if field == 'url' else field.capitalize()
+            row[f'{language.capitalize()}_{title}'] = product[language][field]
+    row['Main_Image'] = product['images']['main']
+    row['Gallery_Images'] = ', '.join(product['images']['gallery'])
+
+    nutrition = product['nutrition_facts']
+    row['Nutriscore'] = nutrition.get('nutriscore_grade')
+    row['Serving_Size'] = nutrition.get('serving_size')
+    for group, suffix in (('per_100g', '100g'), ('per_serving', 'Serving')):
+        for key, title in NUTRIENTS.items():
+            row[f'{title}_{suffix}'] = nutrition.get(group, {}).get(key)
+    return row
+
+
+def format_sheet(sheet, widths: dict | None = None) -> None:
+    """Dark header, frozen first row, filters, and right-to-left Arabic."""
+    sheet.freeze_panes = 'A2'
+    sheet.auto_filter.ref = sheet.dimensions
+    for index, header in enumerate(sheet[1], 1):
+        header.font = Font(bold=True, color='FFFFFF', size=12)
+        header.fill = PatternFill('solid', fgColor='1F4E78')
+        header.alignment = Alignment(horizontal='center', vertical='center')
+        column = get_column_letter(index)
+        sheet.column_dimensions[column].width = (widths or {}).get(header.value, 18)
+
+        is_arabic = 'Arabic' in header.value and 'URL' not in header.value
+        for cell in sheet[column][1:]:
+            cell.font = Font(size=12)
+            if is_arabic:
+                # readingOrder=2 means right-to-left
+                cell.alignment = Alignment(horizontal='right', readingOrder=2)
+            if header.value == 'Price':
+                cell.number_format = '0.00'
+
+
+def main() -> None:
+    products = load_products()
+    if not products:
+        print('No products found. Run the scraper first: python -m src')
+        return
+
+    with pd.ExcelWriter(OUTPUT_FILE, engine='openpyxl') as writer:
+        pd.DataFrame([readable_row(p) for p in products]).to_excel(
+            writer, sheet_name='Products', index=False
+        )
+        pd.DataFrame([full_row(p) for p in products]).to_excel(
+            writer, sheet_name='All data', index=False
+        )
+        format_sheet(writer.sheets['Products'], READABLE_COLUMNS)
+        format_sheet(writer.sheets['All data'])
+        writer.sheets['Products'].sheet_view.zoomScale = 120
+
+    print(f'Exported {len(products)} products to {OUTPUT_FILE}')
+
+
+if __name__ == '__main__':
+    main()

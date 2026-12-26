@@ -83,3 +83,6 @@ test_*.py
 analyze_*.py
 debug_*.html
 product_page_*.html
+
+# Local backup of a good run for the demo
+backup/
