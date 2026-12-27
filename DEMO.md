@@ -18,8 +18,11 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 **What I work on (60 s)**
 - I like to try new things: started with desktop apps and games
 - Now mostly web apps and automation, with Python and React
-- Co-author of an IEEE paper about fine-tuning small language models
 - Just finished a DevOps trainee role
+- Co-author of an IEEE paper: we trained small language models to write summaries
+- First the model learned from examples, then it learned which summaries are better
+- After that, the summaries stayed closer to the facts, with fewer invented things
+- Check before recording: the paper's abstract says the same
 
 **What I enjoy most (40 s)**
 - Four words: **build, compare, improve, happy**
