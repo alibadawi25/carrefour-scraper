@@ -53,7 +53,7 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 - I want one row: both names, price, barcode, nutrition facts
 - The SKU, the shop's product number, is the same on both pages
 
-### 2. Live run (40 s, the run also takes about 40 s)
+### 2. Live run (40 s, the run also takes about 35 to 50 s)
 
 ```powershell
 .venv\Scripts\python -m src
@@ -84,7 +84,7 @@ start carrefour_products.xlsx
 
 Show `src/main.py` lines 721 to 765.
 
-- This was the hardest one, because nothing crashed. The data was just wrong
+- This was especially difficult, because nothing crashed. The data was just wrong
 - My first version took the first barcode in the page code. It could belong to another product
 - A wrong barcode also gives wrong nutrition facts
 - Now I find the section with our SKU and read the barcode only there (line 756)
@@ -171,7 +171,7 @@ Nobody asks these during the video. They may come later, in a message or a call.
 1. **Why a browser and not simple HTTP requests?**
    I started with a browser because the page uses a lot of JavaScript. The main data is in the HTML, so simple requests may be enough. I have not tested that yet.
 2. **How do you know the barcode is right?**
-   It must be in the same section as our SKU. For 9 of 10 products I also compared the name in Open Food Facts, and it was the same product.
+   It must be in the same section as our SKU. For 9 of 10 products, the name in Open Food Facts was checked too, with help from an AI tool. It was the same product.
 3. **What happens if the shop changes its website?**
    Some fields will be empty. The summary shows it, for example "price: 0 of 10". It does not send an alert.
 4. **How would you run all 138,000 pages?**

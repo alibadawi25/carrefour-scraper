@@ -64,7 +64,10 @@ Confirm each problem before fixing it.
       barcode matching, Dockerfile
       - First round done for all five. Repeat the async cache and the Dockerfile once
         without help (library is not the browser), then tick this box
-- [ ] 4. Review what the owner would say for each part and suggest a simpler version
+- [x] 4. Review what the owner would say for each part and suggest a simpler version
+      - Part 1 was reviewed point by point. Part 2 is a full draft; the owner still has to
+        practise it in their own words
+- [ ] 5. Record both videos
 
 ## Results log
 
@@ -98,3 +101,4 @@ Real results only, newest last.
   run without paid proxies: 10 of 10 pages, 5 products, both names 5/5, price 5/5,
   barcode 5/5, nutrition 4/5, 65.3 s, about 0.02 US dollars, 4096 MB memory. Names, prices
   and barcodes are equal to the laptop run. Slower per page than the laptop, reason not checked.
+- 29 December: tests 6 of 6 pass; a new real run gave the same totals in 46.0 s.
