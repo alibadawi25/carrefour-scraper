@@ -60,9 +60,10 @@ Two recorded videos, 2 to 3 minutes each. Use the points as reminders. Do not re
 ```
 
 Talk while it runs:
-- Step 1: it reads the sitemap, about 138,000 page addresses
-- Step 2: it opens only 20 pages, several at the same time
-- Step 3: 20 pages become 10 products
+- Step 1: it reads two lists of pages, Arabic and English, together about 138,000
+- Step 2: it opens the first 10 pages of each list, several at the same time
+- Step 3: it matches the Arabic and English page by SKU. 20 pages become 10 products
+- Both lists start in the same order. Later they drift apart, so large runs miss a few pairs
 - Step 4: it asks Open Food Facts about each barcode
 - The summary shows real totals. One price is missing because the product is out of stock
 
